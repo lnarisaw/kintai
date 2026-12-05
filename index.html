@@ -95,7 +95,7 @@ function pickName() {
   app.innerHTML = ctx.names.map(n => `<button class="big" data-n="${esc(n)}">${esc(n)}</button>`).join('');
   app.querySelectorAll('button').forEach(b => b.onclick = () => { S('name', b.dataset.n); start(); });
 }
-$('#home').onclick = () => { ['pass', 'name', 'ctx'].forEach(k => localStorage.removeItem(k)); login(); }; // 社員・監督者とも、パスコード入力へ戻る
+$('#home').onclick = () => { Object.keys(localStorage).filter(k => ['pass', 'name', 'ctx'].includes(k) || k.startsWith('rows_')).forEach(k => localStorage.removeItem(k)); login(); }; // 社員・監督者とも、パスコード入力へ戻る
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); // 端末にログイン情報を消されにくくする
 
 // 時刻入力欄ひとまとめ（出勤・退勤・休憩開始・休憩終了）
@@ -227,7 +227,7 @@ document.addEventListener('visibilitychange', () => { // ホーム画面アプ�
   if (!L('pass')) return login();
   let cached = null; try { cached = JSON.parse(L('ctx')); } catch (e) {}
   if (cached) { ctx = cached; start(); } // 前回の設定ですぐ画面を出す（待たせない）。裏でパスコードを確かめ直す
-  try { const r = await api({ action: 'login' }); if (!r.ok) throw r.error; ctx = r; S('ctx', JSON.stringify(r)); if (!cached) start(); }
+  try { const r = await api({ action: 'login' }); if (!r.ok) throw r.error; if (!L('pass')) return; ctx = r; S('ctx', JSON.stringify(r)); if (!cached) start(); }
   catch (e) {
     if (String(e) === 'パスコードが違います') { ['pass', 'ctx'].forEach(k => localStorage.removeItem(k)); login(e); }
     else if (!cached) login('通信できません。電波を確認して再読み込みしてください');
