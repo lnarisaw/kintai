@@ -73,9 +73,10 @@ function login(msg) {
   ctx = null;
   closeSheet(); $('#cf').classList.remove('on'); $('#toast').style.display = 'none'; rowsCache = [];
   $('#home').hidden = true; $('#title').textContent = '出退勤';
-  app.innerHTML = `<div class="card"><label>パスコード</label><input id="pw" type="password" inputmode="numeric" autocomplete="off">
+  app.innerHTML = `<div class="card"><label>パスコード</label><input id="pw" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">
   <button class="big" id="go">はじめる</button><div class="msg" id="m">${msg||''}</div></div>`;
   $('#go').onclick = async () => {
+    if (!/^\d{4}$/.test($('#pw').value)) { $('#m').textContent = 'パスコードは4桁の数字です'; return; }
     S('pass', $('#pw').value); $('#m').textContent = '確認中…';
     try { const r = await api({ action: 'login' }); if (!r.ok) throw r.error; ctx = r; S('ctx', JSON.stringify(r)); start(); }
     catch (e) { localStorage.removeItem('pass'); $('#m').textContent = String(e); }
@@ -230,8 +231,8 @@ document.addEventListener('visibilitychange', () => { // ホーム画面アプ�
   try { const r = await api({ action: 'login' }); if (!r.ok) throw r.error; if (!L('pass')) return; ctx = r; S('ctx', JSON.stringify(r)); if (!cached) start(); }
   catch (e) {
     if (String(e) === 'パスコードが違います') { ['pass', 'ctx'].forEach(k => localStorage.removeItem(k)); login(e); }
-    else if (!cached) login('通信できません。電波を確認して再読み込みしてください');
-    else toast('通信できません。表示は前回のものです', false);
+    else if (!cached) login(typeof e === 'string' ? e : '通信できません。電波を確認して再読み込みしてください');
+    else toast(typeof e === 'string' ? e : '通信できません。表示は前回のものです', false);
   }
 })();
 </script></body></html>
