@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="出退勤">
+<title>出退勤</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:17px/1.5 -apple-system,"Hiragino Sans",sans-serif;background:#f4f5f7;color:#222}
+header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:#1f3a5f;color:#fff}
+header b{font-size:18px}header button{background:#fff2;color:#fff;border:0;padding:8px 14px;border-radius:8px;font-size:15px}
+main{max-width:560px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px #0001}
+button.big{display:block;width:100%;padding:18px;margin:8px 0;font-size:19px;border:0;border-radius:12px;background:#1f3a5f;color:#fff}
+button.big.out{background:#b4532a}button.big.sub{background:#e4e8ee;color:#1f3a5f}
+input,select{font:inherit;padding:10px;border:1px solid #bbb;border-radius:8px;width:100%;min-width:0;max-width:100%;margin:4px 0 10px}
+label{font-size:14px;color:#555}table{width:100%;border-collapse:collapse;font-size:14px}
+tr[data-k]{cursor:pointer}small{color:#777}td,th{white-space:nowrap;padding:6px 3px;border-bottom:1px solid #eee;text-align:left}.msg{color:#b4532a;min-height:1.4em}.ok{color:#2a7a3b}
+.row2{display:flex;gap:10px}.row2>div{flex:1;min-width:0}
+#toast{white-space:pre-line;position:fixed;left:16px;right:16px;bottom:calc(28px + env(safe-area-inset-bottom));padding:16px;border-radius:12px;color:#fff;text-align:center;font-size:18px;font-weight:bold;box-shadow:0 4px 14px #0004;z-index:9;display:none}
+.flash{background:#e3f4e6}
+.st{border-radius:14px;padding:16px;text-align:center;margin-bottom:12px;background:#eceef2;color:#444}
+.st p{margin:0}.st .big{font-size:24px;font-weight:bold;margin:2px 0}.st .sub{font-size:14px}
+.st.in{background:#e6f0fb;color:#17497f}.st.done{background:#e3f4e6;color:#1f5f2d}
+button.main{display:block;width:100%;height:64px;font-size:20px;font-weight:bold;border:0;border-radius:14px;margin-bottom:10px;color:#fff;background:#1f5fa8}
+button.main.out{background:#c2602d}button.main.done{background:#dfe3e8;color:#667}
+button.sec{display:block;width:100%;height:52px;font-size:16px;border:1px solid #c5ccd6;border-radius:14px;background:#fff;color:#1f3a5f;margin-bottom:14px}
+button:active{transform:scale(.98)}
+.day{display:flex;justify-content:space-between;align-items:center;padding:12px 4px;border-bottom:1px solid #eee;font-size:16px}
+.day small{display:block}.day b{min-width:48px;text-align:right}.sat{color:#1f5fa8}.sun{color:#c2602d}
+.tot{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}.tot span{background:#eef1f5;border-radius:10px;padding:6px 12px;font-size:15px}
+.pcard{display:flex;justify-content:space-between;align-items:center;border-radius:12px;padding:14px;margin-bottom:8px;background:#eceef2}
+.pcard.in{background:#e6f0fb;color:#17497f}.pcard.done{background:#e3f4e6;color:#1f5f2d}
+#dim{position:fixed;inset:0;background:#0006;opacity:0;pointer-events:none;transition:opacity .25s;z-index:5}#dim.on{opacity:1;pointer-events:auto}
+#sheet{position:fixed;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;background:#fff;border-radius:20px 20px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .28s;z-index:6;max-height:92vh;overflow:auto}#sheet.on{transform:none}
+.now{font-size:13px;color:#1f5fa8;text-decoration:underline;margin-left:6px}
+#cf{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;z-index:8;padding:24px}#cf.on{display:flex}
+#cf .box{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:340px;text-align:center}
+#cf p{margin:0 0 8px;white-space:pre-line}#cf button{height:48px;font-size:16px;border-radius:12px;border:1px solid #c5ccd6;background:#fff;flex:1}#cf button#cfy{background:#1f5fa8;color:#fff;border:0}
+
+</style></head><body>
+<header><b id="title">出退勤</b><button id="home" hidden>ホーム</button></header>
+<main id="app"></main>
+<div id="toast"></div>
+<div id="dim"></div>
+<div id="sheet"><b style="font-size:18px">時刻を変えて記録</b>
+  <label style="display:block;margin-top:8px">日付</label><input type="date" id="sd">
+  <div class="row2"><div><label>出勤 <span class="now" data-t="sti">いま</span></label><input type="time" id="sti"></div>
+  <div><label>退勤 <span class="now" data-t="sto">いま</span></label><input type="time" id="sto"></div></div>
+  <div class="row2"><div><label>休憩開始</label><input type="time" id="sbs" onchange="autoEnd('s')"></div>
+  <div><label>休憩終了</label><input type="time" id="sbe"></div></div>
+  <small>休憩開始を入れると、終了は1時間後が自動で入ります。空の欄は保存しません。</small>
+  <button class="main" id="ssave" style="margin-top:10px">この内容で記録する</button></div>
+<div id="cf"><div class="box"><p id="cft" style="font-weight:bold;font-size:18px"></p><p id="cfb"></p><div class="row2"><button id="cfn">やめる</button><button id="cfy">上書きする</button></div></div></div>
+<script>
+const API_URL = 'https://script.google.com/macros/s/AKfycbwmYmUf4oo62_3CVl_0Mgsm_DOgyQRsAoVzbp-K_Tglappsh78ZiZSX0yUzK7bIG96o/exec'; // Apps Script の公開URL
+const $ = s => document.querySelector(s), app = $('#app');
+const L = k => localStorage.getItem(k), S = (k, v) => localStorage.setItem(k, v);
+const pad = n => String(n).padStart(2, '0');
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; };
+const nowHM = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const hm = m => m == null ? '-' : `${Math.floor(m/60)}:${pad(m%60)}`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let ctx = null; // {role,names,defaults}
+
+async function api(body) {
+  body.pass = L('pass');
+  if (!API_URL) return mock(body);
+  const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(body) }); // text/plain扱いで事前確認を避ける
+  return r.json();
+}
+const mock = () => ({ ok: false, error: '未設定' });
+
+function login(msg) {
+  ctx = null;
+  closeSheet(); $('#cf').classList.remove('on'); $('#toast').style.display = 'none'; rowsCache = [];
+  $('#home').hidden = true; $('#title').textContent = '出退勤';
+  app.innerHTML = `<div class="card"><label>パスコード</label><input id="pw" type="password" inputmode="numeric" autocomplete="off">
+  <button class="big" id="go">はじめる</button><div class="msg" id="m">${msg||''}</div></div>`;
+  $('#go').onclick = async () => {
+    S('pass', $('#pw').value); $('#m').textContent = '確認中…';
+    try { const r = await api({ action: 'login' }); if (!r.ok) throw r.error; ctx = r; S('ctx', JSON.stringify(r)); start(); }
+    catch (e) { localStorage.removeItem('pass'); $('#m').textContent = String(e); }
+  };
+}
+let renderedAt = 0, renderedDay = '';
+function start() {
+  closeSheet(); $('#cf').classList.remove('on'); $('#toast').style.display = 'none'; rowsCache = [];
+  renderedAt = Date.now(); renderedDay = today();
+  $('#home').hidden = false; $('#home').textContent = 'ログアウト';
+  if (ctx.role === 'boss') return boss();
+  const n = L('name');
+  if (n && ctx.names.includes(n)) staff(n); else pickName();
+}
+function pickName() {
+  $('#title').textContent = '名前を選んでください';
+  app.innerHTML = ctx.names.map(n => `<button class="big" data-n="${esc(n)}">${esc(n)}</button>`).join('');
+  app.querySelectorAll('button').forEach(b => b.onclick = () => { S('name', b.dataset.n); start(); });
+}
+$('#home').onclick = () => { ['pass', 'name', 'ctx'].forEach(k => localStorage.removeItem(k)); login(); }; // 社員・監督者とも、パスコード入力へ戻る
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); // 端末にログイン情報を消されにくくする
+
+// 時刻入力欄ひとまとめ（出勤・退勤・休憩開始・休憩終了）
+const timeFields = (v, p = '') => `<div class="row2"><div><label>出勤</label><input type="time" id="${p}ti" value="${v.in}"></div>
+  <div><label>退勤</label><input type="time" id="${p}to" value="${v.out}"></div></div>
+  <div class="row2"><div><label>休憩開始</label><input type="time" id="${p}bs" value="${v.bs}" onchange="autoEnd('${p}')"></div>
+  <div><label>休憩終了</label><input type="time" id="${p}be" value="${v.be}"></div></div>`;
+// 休憩開始を入れたら終了を1時間後に自動入力（終了は後から直せる）
+const autoEnd = p => { const s = $('#'+p+'bs').value; if (!s) return; const t = +s.slice(0,2)*60 + +s.slice(3) + 60;
+  $('#'+p+'be').value = `${pad(Math.floor(t/60)%24)}:${pad(t%60)}`; };
+const readTimes = (p = '') => ({ in: $('#'+p+'ti').value, out: $('#'+p+'to').value, bs: $('#'+p+'bs').value, be: $('#'+p+'be').value });
+const fillTimes = (r, p = '') => { $('#'+p+'ti').value = r.in; $('#'+p+'to').value = r.out; $('#'+p+'bs').value = r.bs; $('#'+p+'be').value = r.be; };
+// 画面の下に大きく結果を出す（ボタンを押した場所から見えるように）
+function toast(text, ok) {
+  const e = $('#toast'); e.textContent = text; e.style.background = ok ? '#2a7a3b' : '#b4532a'; e.style.display = 'block';
+  clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', ok ? 3000 : 7000);
+}
+async function saveOn(name, date, d) {
+  toast('保存中…', true);
+  try { const r = await api({ action: 'record', name, date, ...d }); if (!r.ok) throw r.error;
+    const what = [d.in && '出勤 ' + d.in, d.out && '退勤 ' + d.out, d.bs && d.be && '休憩 ' + d.bs + '-' + d.be].filter(Boolean).join('　');
+    toast(`✓ 記録しました\n${name} ${date.slice(5)}　${what}`, true); return true; }
+  catch (e) { toast('失敗：' + e, false); return false; }
+}
+let rowsCache = [];
+const WD = '日月火水木金土', wd = d => WD[new Date(d + 'T00:00:00').getDay()];
+const hmTotal = rows => hm(rows.reduce((s, r) => s + (r.workMin || 0), 0));
+const LABEL = { in: '出勤', out: '退勤', bs: '休憩開始', be: '休憩終了' };
+const ask = (title, body, okText) => new Promise(res => { // 確認ダイアログ
+  $('#cft').textContent = title; $('#cfb').textContent = body; $('#cfy').textContent = okText; $('#cf').classList.add('on');
+  const done = v => { $('#cf').classList.remove('on'); res(v); };
+  $('#cfy').onclick = () => done(true); $('#cfn').onclick = () => done(false); });
+const closeSheet = () => { $('#sheet').classList.remove('on'); $('#dim').classList.remove('on'); };
+$('#dim').onclick = closeSheet;
+document.querySelectorAll('.now').forEach(e => e.onclick = () => { $('#' + e.dataset.t).value = nowHM(); });
+
+async function staff(name) {
+  $('#title').textContent = name;
+  const df = ctx.defaults;
+  app.innerHTML = `<div id="st" class="st"></div><button class="main" id="main"></button>
+    <button class="sec" id="sec">時刻を変えて記録</button>
+    <div class="card"><b>今月の記録</b><span id="mt" style="float:right"></span>（行をタップで修正）<div id="list"></div></div>`;
+  const key = 'rows_' + name + '_' + today().slice(0, 7);
+  const todayRow = () => rowsCache.find(r => r.date === today() && r.name === name);
+  function render() {
+    const r = todayRow(), st = $('#st'), m = $('#main');
+    const head = `<p class="sub">今日　${today().slice(5)}（${wd(today())}）</p>`;
+    if (!r || !r.in) { st.className = 'st'; st.innerHTML = head + `<p class="big">未出勤</p><p class="sub">定時 ${df.in}〜${df.out}</p>`; m.className = 'main'; m.textContent = `定時で出勤（${df.in}）`; m.dataset.s = 0; }
+    else if (!r.out) { st.className = 'st in'; st.innerHTML = head + `<p class="big">出勤中　${r.in}〜</p><p class="sub">休憩 ${r.bs}-${r.be}</p>`; m.className = 'main out'; m.textContent = `定時で退勤（${df.out}）`; m.dataset.s = 1; }
+    else { st.className = 'st done'; st.innerHTML = head + `<p class="big">退勤済　実働 ${hm(r.workMin)}</p><p class="sub">${r.in}-${r.out}　休憩 ${r.bs}-${r.be}</p>`; m.className = 'main done'; m.textContent = 'お疲れさまでした（記録済み）'; m.dataset.s = 2; }
+  }
+  async function refresh(hl) {
+    let r; try { r = await api({ action: 'mine', name, month: today().slice(0, 7) }); } catch (e) { toast('通信できません。電波を確認してください', false); return; }
+    if (!r.ok) { $('#list').textContent = r.error; return; }
+    S(key, JSON.stringify(r.rows)); paint(r.rows, hl);
+  }
+  function paint(all, hl) {
+    rowsCache = all; render();
+    const rows = [...all].sort((a, b) => b.date.localeCompare(a.date));
+    $('#mt').textContent = '合計 ' + hmTotal(rows);
+    $('#list').innerHTML = rows.length ? rows.map(x => `<div class="day${x.date === hl ? ' flash' : ''}" data-d="${esc(x.date)}"><span>${x.date.slice(5)}<span class="${wd(x.date)==='土'?'sat':wd(x.date)==='日'?'sun':''}">（${wd(x.date)}）</span><small>${esc(x.in||'-')}–${esc(x.out||'-')}　休憩 ${x.bs&&x.be?esc(x.bs+'-'+x.be):'-'}</small></span><b>${hm(x.workMin)}</b></div>`).join('') : '<p>まだありません</p>';
+    document.querySelectorAll('.day').forEach(e => e.onclick = () => openSheet(rows.find(x => x.date === e.dataset.d)));
+  }
+  function openSheet(row) {
+    const r = row || todayRow() || {};
+    $('#sd').value = r.date || today(); $('#sti').value = r.in || ''; $('#sto').value = r.out || '';
+    if (!row) { if (!r.in) $('#sti').value = nowHM(); else if (!r.out) $('#sto').value = nowHM(); } // ボタンから開いたとき、次に記録する欄だけ現在時刻
+    $('#sbs').value = r.bs || df.bStart; $('#sbe').value = r.be || df.bEnd;
+    $('#sheet').classList.add('on'); $('#dim').classList.add('on');
+  }
+  async function go(d, date) {
+    d = Object.fromEntries(Object.entries(d).filter(([, v]) => v !== '')); // 空欄は保存しない（消えない）
+    if (!Object.keys(d).length) { toast('時刻が空です。入力してから押してください', false); return false; }
+    let pool = rowsCache; // 別の月の日付なら、その月の記録を取り直して比べる
+    if (date.slice(0, 7) !== today().slice(0, 7)) { try { const r = await api({ action: 'mine', name, month: date.slice(0, 7) }); if (!r.ok) { toast('失敗：' + r.error, false); return false; } pool = r.rows; } catch (e) { toast('通信できません。電波を確認してください', false); return false; } }
+    const ex = pool.find(r => r.date === date && r.name === name);
+    const diff = Object.keys(d).filter(k => ex && ex[k] && ex[k] !== d[k]);
+    if (diff.length && !await ask('すでに記録があります', diff.map(k => `${LABEL[k]}　${ex[k]} → ${d[k]}`).join('\n') + '\nに上書きしますか？', '上書きする')) return false;
+    if (!await saveOn(name, date, d)) return false;
+    await refresh(date); return true;
+  }
+  $('#main').onclick = () => { const s = +$('#main').dataset.s;
+    if (s === 0) go({ in: df.in }, today()); else if (s === 1) go({ out: df.out }, today()); else openSheet(); };
+  $('#sec').onclick = () => openSheet();
+  $('#ssave').onclick = async () => { if (await go(readTimes('s'), $('#sd').value)) closeSheet(); };
+  try { paint(JSON.parse(L(key)) || []); } catch (e) { $('#list').textContent = '読み込み中…'; } // 前回の記録をすぐ表示
+  if (!L(key)) $('#list').textContent = '読み込み中…';
+  refresh();
+}
+function rowClicks(rows, fn) {
+  document.querySelectorAll('tr[data-k]').forEach(tr => tr.onclick = () => fn(rows.find(r => r.date + '|' + r.name === tr.dataset.k)));
+}
+function table(rows, withName) {
+  rows.sort((a, b) => (b.date + a.name).localeCompare(a.date + b.name));
+  if (!rows.length) return '<p>まだありません</p>';
+  return `<table><tr><th>日付</th>${withName?'<th>名前</th>':''}<th>出勤</th><th>退勤</th><th>休憩</th><th>実働</th></tr>` +
+    rows.map(r => `<tr data-k="${esc(r.date + '|' + r.name)}"><td>${esc(r.date.slice(5))}（${wd(r.date)}）</td>${withName?`<td>${esc(r.name)}</td>`:''}<td>${esc(r.in||'-')}</td><td>${esc(r.out||'-')}</td><td>${r.bs&&r.be?esc(r.bs+'-'+r.be):'-'}</td><td>${hm(r.workMin)}</td></tr>`).join('') + '</table>';
+}
+async function boss() {
+  $('#title').textContent = '監督者';
+  const mo = today().slice(0, 7);
+  app.innerHTML = `<div class="card"><b>今日（${today().slice(5)}・${wd(today())}）</b><div id="t" style="margin-top:8px"></div></div>
+    <div class="card"><b>月の記録</b>（行をタップで修正）<input type="month" id="mo" value="${mo}"><div class="tot" id="tot"></div><div id="l"></div>
+    <button class="big" id="x">この月のExcelをダウンロード</button><div class="msg" id="m"></div></div>
+    <div class="card" id="edit" hidden><b>修正</b><div id="who"></div>${timeFields({ in:'', out:'', bs:'', be:'' }, 'e')}
+    <small>空にして保存すると、その時刻が消えます</small><button class="big" id="es">修正を保存</button><div class="msg" id="em"></div></div>`;
+  let t; try { t = await api({ action: 'today', date: today() }); } catch (e) { toast('通信できません。電波を確認してください', false); return; }
+  if (t.ok) $('#t').innerHTML = t.names.map(n => { const r = t.rows.find(r => r.name === n);
+    const [cls, s] = !r || !r.in ? ['', '未出勤'] : r.out ? ['done', `退勤済 ${r.in}-${r.out}`] : ['in', `出勤中 ${r.in}〜`];
+    return `<div class="pcard ${cls}"><b>${esc(n)}</b><span>${s}</span></div>`; }).join('');
+  let cur = null;
+  const load = async () => { let r; try { r = await api({ action: 'month', month: $('#mo').value }); } catch (e) { toast('通信できません。電波を確認してください', false); return; } $('#l').innerHTML = r.ok ? table(r.rows, true) : esc(r.error);
+    if (r.ok) { $('#tot').innerHTML = (t.names || []).map(n => `<span>${esc(n)}　合計 <b>${hmTotal(r.rows.filter(x => x.name === n))}</b></span>`).join('');
+      rowClicks(r.rows, row => { cur = row; $('#edit').hidden = false; $('#who').textContent = `${row.name}　${row.date}`; fillTimes(row, 'e'); $('#edit').scrollIntoView(); }); } };
+  $('#mo').onchange = load; load();
+  $('#es').onclick = async () => { if (cur && await saveOn(cur.name, cur.date, readTimes('e'))) { await load(); const r = document.querySelector(`tr[data-k="${cur.date}|${cur.name}"]`); if (r) r.classList.add('flash'); } };
+  $('#x').onclick = async () => {
+    const m = $('#m'); m.className = 'msg'; m.textContent = '作成中…';
+    let r; try { r = await api({ action: 'xlsx', month: $('#mo').value }); } catch (e) { m.textContent = '通信できません。電波を確認してください'; return; }
+    if (!r.ok) { m.textContent = r.error; return; }
+    const a = document.createElement('a'); a.download = r.filename;
+    a.href = 'data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,' + r.base64; a.click(); m.className = 'msg ok'; m.textContent = '保存しました';
+  };
+}
+document.addEventListener('visibilitychange', () => { // ホーム画面アプリは再表示しても再描画されないので、日付が変わった/10分超なら作り直す
+  if (!document.hidden && ctx && (today() !== renderedDay || Date.now() - renderedAt > 600000)) start(); });
+// 保存済みパスコードがあれば入力なしで開く
+(async () => {
+  if (!L('pass')) return login();
+  let cached = null; try { cached = JSON.parse(L('ctx')); } catch (e) {}
+  if (cached) { ctx = cached; start(); } // 前回の設定ですぐ画面を出す（待たせない）。裏でパスコードを確かめ直す
+  try { const r = await api({ action: 'login' }); if (!r.ok) throw r.error; ctx = r; S('ctx', JSON.stringify(r)); if (!cached) start(); }
+  catch (e) {
+    if (String(e) === 'パスコードが違います') { ['pass', 'ctx'].forEach(k => localStorage.removeItem(k)); login(e); }
+    else if (!cached) login('通信できません。電波を確認して再読み込みしてください');
+    else toast('通信できません。表示は前回のものです', false);
+  }
+})();
+</script></body></html>
