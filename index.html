@@ -89,6 +89,7 @@ function start() {
   renderedAt = Date.now(); renderedDay = today();
   $('#home').hidden = false; $('#home').textContent = 'ログアウト';
   if (ctx.role === 'boss') return boss();
+  askLoc();
   const n = L('name');
   if (n && ctx.names.includes(n)) staff(n); else pickName();
 }
@@ -122,6 +123,11 @@ const getPos = () => new Promise((res, rej) => {
     e => rej(e.code === 1 ? '位置情報が許可されていません。設定で許可してください' : '位置が取れませんでした。電波のよい場所でもう一度'),
     { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
 });
+// 社員は最初に開いたとき、位置情報の許可をたずねる（まだ聞いていないときだけ。許可済み・拒否済みなら何もしない）
+async function askLoc() {
+  try { const p = navigator.permissions && await navigator.permissions.query({ name: 'geolocation' }); if (p && p.state !== 'prompt') return; } catch (e) {}
+  getPos().catch(() => {});
+}
 async function saveOn(name, date, d) {
   toast(ctx.role === 'boss' ? '保存中…' : '位置を確認中…', true);
   try { const pos = ctx.role === 'boss' ? {} : await getPos(); toast('保存中…', true);
