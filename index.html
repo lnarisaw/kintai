@@ -47,7 +47,7 @@ button:active{transform:scale(.98)}
   <div><label>退勤 <span class="now" data-t="sto">いま</span></label><input type="time" id="sto"></div></div>
   <div class="row2"><div><label>休憩開始</label><input type="time" id="sbs" onchange="autoEnd('s')"></div>
   <div><label>休憩終了</label><input type="time" id="sbe"></div></div>
-  <small>休憩開始を入れると、終了は1時間後が自動で入ります。空の欄は保存しません。</small>
+  <small>休憩開始を入れると、終了は1時間後が自動で入ります。空の欄は保存しません。入っている時刻は直せません（直すときは監督者へ）。</small>
   <button class="main" id="ssave" style="margin-top:10px">この内容で記録する</button></div>
 <div id="cf"><div class="box"><p id="cft" style="font-weight:bold;font-size:18px"></p><p id="cfb"></p><div class="row2"><button id="cfn">やめる</button><button id="cfy">上書きする</button></div></div></div>
 <script>
@@ -61,8 +61,9 @@ const hm = m => m == null ? '-' : `${Math.floor(m/60)}:${pad(m%60)}`;
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let ctx = null; // {role,names,defaults}
 
+const cid = () => { try { let c = L('cid'); if (!c) { c = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); S('cid', c); } return c; } catch (e) { return ''; } }; // この端末の印（間違いを端末ごとに数えるため）
 async function api(body) {
-  body.pass = L('pass');
+  body.pass = L('pass'); body.cid = cid();
   if (!API_URL) return mock(body);
   const r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(body) }); // text/plain扱いで事前確認を避ける
   return r.json();
@@ -131,14 +132,14 @@ const ask = (title, body, okText) => new Promise(res => { // 確認ダイアロ�
   $('#cfy').onclick = () => done(true); $('#cfn').onclick = () => done(false); });
 const closeSheet = () => { $('#sheet').classList.remove('on'); $('#dim').classList.remove('on'); };
 $('#dim').onclick = closeSheet;
-document.querySelectorAll('.now').forEach(e => e.onclick = () => { $('#' + e.dataset.t).value = nowHM(); });
+document.querySelectorAll('.now').forEach(e => e.onclick = () => { if (!$('#' + e.dataset.t).disabled) $('#' + e.dataset.t).value = nowHM(); });
 
 async function staff(name) {
   $('#title').textContent = name;
   const df = ctx.defaults;
   app.innerHTML = `<div id="st" class="st"></div><button class="main" id="main"></button>
     <button class="sec" id="sec">時刻を変えて記録</button>
-    <div class="card"><b>今月の記録</b><span id="mt" style="float:right"></span>（行をタップで修正）<div id="list"></div></div>`;
+    <div class="card"><b>今月の記録</b><span id="mt" style="float:right"></span>（行をタップで未入力の欄を記録）<div id="list"></div></div>`;
   const key = 'rows_' + name + '_' + today().slice(0, 7);
   const todayRow = () => rowsCache.find(r => r.date === today() && r.name === name);
   function render() {
@@ -165,6 +166,8 @@ async function staff(name) {
     $('#sd').value = r.date || today(); $('#sti').value = r.in || ''; $('#sto').value = r.out || '';
     if (!row) { if (!r.in) $('#sti').value = nowHM(); else if (!r.out) $('#sto').value = nowHM(); } // ボタンから開いたとき、次に記録する欄だけ現在時刻
     $('#sbs').value = r.bs || df.bStart; $('#sbe').value = r.be || df.bEnd;
+    const lk = { sti: !!r.in, sto: !!r.out, sbs: !!(r.bs && r.be && (r.bs !== df.bStart || r.be !== df.bEnd)) }; // 入っている時刻は社員は直せない（直すのは監督者）
+    lk.sbe = lk.sbs; Object.keys(lk).forEach(k => $('#' + k).disabled = lk[k]);
     $('#sheet').classList.add('on'); $('#dim').classList.add('on');
   }
   async function go(d, date) {
