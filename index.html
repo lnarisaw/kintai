@@ -115,9 +115,17 @@ function toast(text, ok) {
   const e = $('#toast'); e.textContent = text; e.style.background = ok ? '#2a7a3b' : '#b4532a'; e.style.display = 'block';
   clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', ok ? 3000 : 7000);
 }
+// いまの位置を取る（社員の記録は事務所の近くでだけ。判定はサーバー側）
+const getPos = () => new Promise((res, rej) => {
+  if (!navigator.geolocation) return rej('この端末では位置情報が使えません');
+  navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy) }),
+    e => rej(e.code === 1 ? '位置情報が許可されていません。設定で許可してください' : '位置が取れませんでした。電波のよい場所でもう一度'),
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+});
 async function saveOn(name, date, d) {
-  toast('保存中…', true);
-  try { const r = await api({ action: 'record', name, date, ...d }); if (!r.ok) throw r.error;
+  toast(ctx.role === 'boss' ? '保存中…' : '位置を確認中…', true);
+  try { const pos = ctx.role === 'boss' ? {} : await getPos(); toast('保存中…', true);
+    const r = await api({ action: 'record', name, date, ...d, ...pos }); if (!r.ok) throw r.error;
     const what = [d.in && '出勤 ' + d.in, d.out && '退勤 ' + d.out, d.bs && d.be && '休憩 ' + d.bs + '-' + d.be].filter(Boolean).join('　');
     toast(`✓ 記録しました\n${name} ${date.slice(5)}　${what}`, true); return true; }
   catch (e) { toast('失敗：' + e, false); return false; }
